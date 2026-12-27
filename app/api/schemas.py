@@ -46,3 +46,40 @@ class EventListOut(Schema):
 
 class EventDetailOut(EventListOut):
     description: str
+
+
+
+class DetailOut(Schema):
+    detail: str
+
+
+class FieldErrorsOut(Schema):
+    errors: dict[str, list[str]]
+
+
+class CsrfOut(Schema):
+    csrf_token: str
+
+
+class UserOut(Schema):
+    id: int
+    username: str
+    email: str
+    is_staff: bool
+
+
+class MeOut(Schema):
+    is_authenticated: bool
+    user: UserOut | None = None
+
+
+class LoginIn(Schema):
+    username: str
+    password: str
+
+
+class RegisterIn(Schema):
+    username: str
+    email: str
+    password1: str
+    password2: str
