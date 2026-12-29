@@ -5,6 +5,9 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from .forms import RegisterForm
 
+# Ada dua backend autentikasi (axes dan bawaan Django), jadi login() harus diberi tahu yang dipakai.
+AUTH_BACKEND = "django.contrib.auth.backends.ModelBackend"
+
 
 def register(request):
     if request.user.is_authenticated:
@@ -16,7 +19,7 @@ def register(request):
         form = RegisterForm(request.POST)
         if form.is_valid():
             user = form.save()
-            login(request, user)
+            login(request, user, backend=AUTH_BACKEND)
             messages.success(request, "Akun berhasil dibuat. Selamat datang!")
             if next_url and url_has_allowed_host_and_scheme(
                 next_url,

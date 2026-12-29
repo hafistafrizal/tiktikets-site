@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from django.utils import timezone
 from ninja import Schema
@@ -21,6 +22,12 @@ class EventListOut(Schema):
     capacity: int
     quota: int
     poster: str
+    status: Literal["published", "cancelled"]
+    sales_state: Literal[
+        "open", "sold_out", "not_started", "closed", "started", "cancelled", "hidden"
+    ]
+    sale_start: datetime | None = None
+    sale_end: datetime | None = None
     is_sold_out: bool
     is_past: bool
 
@@ -36,6 +43,10 @@ class EventListOut(Schema):
         return src
 
     @staticmethod
+    def resolve_sales_state(obj):
+        return obj.sales_state()
+
+    @staticmethod
     def resolve_is_sold_out(obj):
         return obj.quota == 0
 
@@ -46,7 +57,8 @@ class EventListOut(Schema):
 
 class EventDetailOut(EventListOut):
     description: str
-
+    cancelled_at: datetime | None = None
+    cancel_reason: str = ""
 
 
 class DetailOut(Schema):

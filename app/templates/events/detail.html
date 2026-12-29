@@ -24,18 +24,23 @@
       <div class="flex gap-2"><dt class="w-20 text-slate-500">Lokasi</dt><dd>{{ event.location }}</dd></div>
       <div class="flex gap-2"><dt class="w-20 text-slate-500">Harga</dt><dd class="text-lg font-bold text-indigo-600">{{ event.price|rupiah }}</dd></div>
       <div class="flex gap-2"><dt class="w-20 text-slate-500">Sisa</dt><dd>{{ event.quota }} dari {{ event.capacity }} tiket</dd></div>
+      {% if event.sale_start %}<div class="flex gap-2"><dt class="w-20 text-slate-500">Dibuka</dt><dd>{{ event.sale_start|date:"j F Y, H:i" }} WIB</dd></div>{% endif %}
+      {% if event.sale_end %}<div class="flex gap-2"><dt class="w-20 text-slate-500">Ditutup</dt><dd>{{ event.sale_end|date:"j F Y, H:i" }} WIB</dd></div>{% endif %}
     </dl>
 
     <div class="mt-6">
-      {% if is_past %}
-        <div class="rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-600">Event ini sudah berlangsung.</div>
-      {% elif event.quota == 0 %}
-        <div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">Tiket habis.</div>
-      {% else %}
+      {% if sales_state == "open" %}
         <a href="{% url 'bookings:checkout' event.pk %}"
            class="block w-full rounded-lg bg-indigo-600 py-2.5 text-center font-medium text-white hover:bg-indigo-700">
           Pesan Tiket
         </a>
+      {% elif sales_state == "cancelled" %}
+        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <p class="font-semibold">Event ini dibatalkan.</p>
+          {% if event.cancel_reason %}<p class="mt-1">Alasan: {{ event.cancel_reason }}</p>{% endif %}
+        </div>
+      {% else %}
+        <div class="rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-700">{{ sales_message }}</div>
       {% endif %}
     </div>
   </div>

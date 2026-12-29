@@ -9,6 +9,17 @@ from accounts.forms import StyledFormMixin
 from .models import Category, Event
 
 MAX_POSTER_BYTES = 2 * 1024 * 1024  # 2 MB
+DATETIME_LOCAL = "%Y-%m-%dT%H:%M"
+
+
+def _datetime_field(label, required=True, help_text=""):
+    return forms.DateTimeField(
+        label=label,
+        required=required,
+        help_text=help_text,
+        input_formats=[DATETIME_LOCAL],
+        widget=forms.DateTimeInput(attrs={"type": "datetime-local"}, format=DATETIME_LOCAL),
+    )
 
 
 class CategoryForm(StyledFormMixin, forms.ModelForm):
@@ -29,18 +40,19 @@ class CategoryForm(StyledFormMixin, forms.ModelForm):
 
 
 class EventForm(StyledFormMixin, forms.ModelForm):
-    event_date = forms.DateTimeField(
-        label="Tanggal dan jam",
-        input_formats=["%Y-%m-%dT%H:%M"],
-        widget=forms.DateTimeInput(
-            attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"
-        ),
+    event_date = _datetime_field("Tanggal dan jam")
+    sale_start = _datetime_field(
+        "Penjualan dibuka", required=False, help_text="Kosong = langsung dibuka."
+    )
+    sale_end = _datetime_field(
+        "Penjualan ditutup", required=False, help_text="Kosong = sampai event dimulai."
     )
 
     class Meta:
         model = Event
         fields = [
             "category", "title", "description", "location", "event_date",
+            "sale_start", "sale_end",
             "price", "capacity", "poster", "poster_url", "is_active",
         ]
         labels = {
@@ -52,7 +64,7 @@ class EventForm(StyledFormMixin, forms.ModelForm):
             "capacity": "Kapasitas (total tiket)",
             "poster": "Poster (upload)",
             "poster_url": "Atau URL poster",
-            "is_active": "Tampilkan di katalog",
+            "is_active": "Tampilkan di katalog (hilangkan centang = draf)",
         }
         help_texts = {
             "price": "Isi 0 untuk event gratis.",

@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.decorators import staff_required
 from bookings.models import Booking
+from bookings import services
 
 from .forms import CategoryForm, EventForm
 from .models import Category, Event
@@ -165,3 +166,41 @@ def category_delete(request, pk):
         except ProtectedError:
             messages.error(request, "Kategori masih dipakai event, jadi tidak bisa dihapus.")
     return redirect("panel:category_list")
+
+
+@staff_required
+def event_cancel(request, pk):
+    event = get_object_or_404(Event, pk=pk)
+    if event.status == Event.Status.CANCELLED:
+        messages.error(request, "Event ini sudah dibatalkan.")
+        return redirect("panel:event_list")
+
+    reason = request.POST.get("reason", "").strip()
+    if request.method == "POST":
+        if not reason:
+            messages.error(request, "Alasan pembatalan wajib diisi.")
+        else:
+            try:
+                count = services.cancel_event(event.pk, reason)
+            except services.BookingError as e:
+                messages.error(request, str(e))
+                return redirect("panel:event_list")
+            messages.success(
+                request,
+                f"Event dibatalkan. {count} pesanan ikut dibatalkan dan pembeli diberi tahu lewat email.",
+            )
+            return redirect("panel:event_list")
+
+    affected = Booking.objects.filter(
+        event=event, status__in=[Booking.Status.PENDING, Booking.Status.PAID]
+    ).aggregate(
+        pending=Count("pk", filter=Q(status=Booking.Status.PENDING)),
+        paid=Count("pk", filter=Q(status=Booking.Status.PAID)),
+        paid_total=Sum("total_price", filter=Q(status=Booking.Status.PAID)),
+    )
+    affected["paid_total"] = affected["paid_total"] or 0
+    return render(
+        request,
+        "events/admin_event_cancel.html",
+        {"event": event, "affected": affected, "reason": reason},
+    )

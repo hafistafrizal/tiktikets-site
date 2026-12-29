@@ -21,14 +21,16 @@ def list_categories(request):
 @events_router.get("", response=list[EventListOut], summary="Daftar event")
 @paginate(PageNumberPagination, page_size=12)
 def list_events(request, category: str = "", q: str = ""):
-    """Event aktif yang belum berlangsung, urut dari jadwal terdekat.
+    """Event terbit yang belum berlangsung, urut dari jadwal terdekat. Event dibatalkan tidak ditampilkan.
 
     - `category`: slug kategori, misalnya `konser`
     - `q`: kata kunci pada judul atau lokasi
     - `page` dan `page_size`: nomor halaman dan jumlah item per halaman
     """
     events = Event.objects.filter(
-        is_active=True, event_date__gt=timezone.now()
+        is_active=True,
+        status=Event.Status.PUBLISHED,
+        event_date__gt=timezone.now(),
     ).select_related("category")
 
     category = category.strip()
@@ -42,7 +44,8 @@ def list_events(request, category: str = "", q: str = ""):
 
 @events_router.get("/{event_id}", response=EventDetailOut, summary="Detail event")
 def event_detail(request, event_id: int):
-    """Detail satu event aktif. Event yang sudah lewat tetap bisa dibuka (`is_past: true`)."""
+    """Detail satu event aktif. Event yang sudah lewat atau dibatalkan tetap bisa dibuka
+    (lihat `is_past`, `status`, dan `sales_state`)."""
     return get_object_or_404(
         Event.objects.select_related("category"), pk=event_id, is_active=True
     )

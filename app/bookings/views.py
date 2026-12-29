@@ -36,8 +36,9 @@ def checkout(request, event_id):
         )
         return redirect("bookings:my_tickets")
 
-    # Halaman detail sudah menampilkan alasan (habis / sudah berlangsung)
-    if event.event_date <= timezone.now() or event.quota == 0:
+    state = event.sales_state()
+    if state != "open":
+        messages.error(request, Event.SALES_MESSAGES[state])
         return redirect("events:detail", pk=event_id)
 
     max_qty = min(services.MAX_PER_BOOKING, event.quota)

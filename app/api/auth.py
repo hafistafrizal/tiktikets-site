@@ -17,6 +17,9 @@ from .schemas import (
     UserOut,
 )
 
+# Ada dua backend autentikasi (axes dan bawaan Django), jadi login() harus diberi tahu yang dipakai.
+AUTH_BACKEND = "django.contrib.auth.backends.ModelBackend"
+
 router = Router(tags=["Akun"])
 
 # Hanya untuk dokumentasi dan Swagger: pemeriksaan sebenarnya memakai cookie + header ini.
@@ -78,11 +81,11 @@ def register(request, payload: RegisterIn, csrf_header: str | None = CSRF_HEADER
     if not form.is_valid():
         return 400, {"errors": _form_errors(form)}
     user = form.save()
-    login(request, user)
+    login(request, user, backend=AUTH_BACKEND)
     return 201, _user_payload(user)
 
 
-@router.post("/login", response={200: UserOut, 401: DetailOut}, summary="Masuk")
+@router.post("/login", response={200: UserOut, 401: DetailOut, 429: DetailOut}, summary="Masuk")
 def login_view(request, payload: LoginIn, csrf_header: str | None = CSRF_HEADER):
     _require_csrf(request)
     form = LoginForm(

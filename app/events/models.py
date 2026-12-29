@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.utils import timezone
 from django.utils.text import slugify
 
 
@@ -22,6 +23,20 @@ class Category(models.Model):
 
 
 class Event(models.Model):
+    class Status(models.TextChoices):
+        PUBLISHED = "published", "Terbit"
+        CANCELLED = "cancelled", "Dibatalkan"
+
+    # Pesan untuk setiap keadaan penjualan yang tidak bisa dipesan.
+    SALES_MESSAGES = {
+        "cancelled": "Event ini dibatalkan.",
+        "hidden": "Event ini belum tersedia.",
+        "started": "Event ini sudah berlangsung.",
+        "not_started": "Penjualan tiket belum dibuka.",
+        "closed": "Penjualan tiket sudah ditutup.",
+        "sold_out": "Maaf, tiket sudah habis.",
+    }
+
     category = models.ForeignKey(
         Category, on_delete=models.PROTECT, related_name="events"
     )
@@ -41,7 +56,26 @@ class Event(models.Model):
     )
     poster = models.ImageField(upload_to="posters/", blank=True)
     poster_url = models.URLField(blank=True)
+
+    # Siklus hidup: is_active = tampil di katalog (tidak aktif = draf),
+    # status = terbit atau dibatalkan (hanya berubah lewat layanan pembatalan event).
     is_active = models.BooleanField(default=True)
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PUBLISHED,
+        db_index=True,
+        editable=False,
+    )
+    sale_start = models.DateTimeField(
+        null=True, blank=True, help_text="Kosong = langsung dibuka"
+    )
+    sale_end = models.DateTimeField(
+        null=True, blank=True, help_text="Kosong = sampai event dimulai"
+    )
+    cancelled_at = models.DateTimeField(null=True, blank=True, editable=False)
+    cancel_reason = models.CharField(max_length=200, blank=True, editable=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -54,7 +88,42 @@ class Event(models.Model):
             return self.poster.url
         return self.poster_url or ""
 
+    @property
+    def lifecycle_label(self):
+        if self.status == self.Status.CANCELLED:
+            return "Dibatalkan"
+        if not self.is_active:
+            return "Draf"
+        return "Terbit"
+
+    def sales_state(self, now=None):
+        """Keadaan penjualan saat ini. Hanya 'open' yang boleh dipesan."""
+        now = now or timezone.now()
+        if self.status == self.Status.CANCELLED:
+            return "cancelled"
+        if not self.is_active:
+            return "hidden"
+        if self.event_date <= now:
+            return "started"
+        if self.sale_start and now < self.sale_start:
+            return "not_started"
+        if self.sale_end and now >= self.sale_end:
+            return "closed"
+        if self.quota == 0:
+            return "sold_out"
+        return "open"
+
     def clean(self):
+        errors = {}
+
+        if self.sale_start and self.sale_end and self.sale_end <= self.sale_start:
+            errors["sale_end"] = "Penutupan penjualan harus setelah pembukaan."
+        if self.event_date:
+            if self.sale_end and self.sale_end > self.event_date:
+                errors["sale_end"] = "Penjualan harus ditutup paling lambat saat event dimulai."
+            if self.sale_start and self.sale_start >= self.event_date:
+                errors["sale_start"] = "Pembukaan penjualan harus sebelum event dimulai."
+
         # Kapasitas tidak boleh lebih kecil dari tiket yang sudah terpesan
         if self.pk and self.capacity is not None:
             old = (
@@ -63,9 +132,12 @@ class Event(models.Model):
                 .first()
             )
             if old is not None and self.capacity < old - self.quota:
-                raise ValidationError(
-                    {"capacity": "Kapasitas lebih kecil dari jumlah tiket yang sudah dipesan."}
+                errors["capacity"] = (
+                    "Kapasitas lebih kecil dari jumlah tiket yang sudah dipesan."
                 )
+
+        if errors:
+            raise ValidationError(errors)
 
     def save(self, *args, **kwargs):
         if not self.slug:

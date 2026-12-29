@@ -1,7 +1,8 @@
 # TiketKu: Website Pemesanan Tiket
 
 Platform pemesanan tiket konser, festival, event, dan bioskop dalam satu sistem.
-Dibangun dengan **Django 5.2**, **Django Ninja** (REST API), **PostgreSQL**, **Docker Compose**, dan **Nginx**.
+Dibuat dengan Django, PostgreSQL, Docker Compose, dan Nginx, lengkap dengan REST API
+(Django Ninja) dan dokumentasi Swagger.
 
 Kategori tugas: **Layanan pemesanan dan pengelolaan kegiatan**.
 Entitas berelasi: `User`, `Category`, `Event`, `Booking`.
@@ -9,57 +10,47 @@ Entitas berelasi: `User`, `Category`, `Event`, `Booking`.
 ## Fitur
 
 **Pengunjung**
-
 - Katalog event dengan filter kategori, pencarian, dan pagination
-- Detail event: jadwal, lokasi, harga, dan sisa kuota
-- Register, login, logout
-- Checkout, kode booking unik, riwayat tiket, dan pembatalan pesanan
-- Halaman detail tiket siap cetak lengkap dengan **QR code (SVG)**
-- **Notifikasi email** otomatis saat pesanan dibuat, pembayaran dikonfirmasi, dan pesanan dibatalkan
+- Detail event: jadwal, lokasi, harga, sisa kuota, dan keadaan penjualan
+  (belum dibuka, dibuka, ditutup, habis, atau dibatalkan)
+- Daftar, masuk, keluar
+- Checkout, kode booking unik, riwayat tiket, pembatalan pesanan
+- Halaman tiket yang bisa dicetak, dengan QR code (hanya untuk tiket lunas)
+- Email notifikasi: pesanan dibuat, pembayaran dikonfirmasi, pesanan atau event dibatalkan
 
-**Admin / Staf** (`/admin-panel/`)
-
+**Admin** (`/admin-panel/`)
 - Dashboard: total event, tiket terjual, pendapatan, transaksi menunggu
-- CRUD kategori dan event (termasuk upload poster)
+- Kelola kategori dan event (termasuk upload poster dan jendela penjualan)
+- **Batalkan event**: semua pesanan aktif ikut dibatalkan, kuota kembali, pembeli diberi tahu
 - Kelola transaksi: tandai lunas atau batalkan
-- **Verifikasi tiket** melalui kode booking atau tautan dari QR (`/admin-panel/verify/`)
-- **Laporan penjualan per event** dengan filter kategori, pencarian, dan waktu (mendatang / lewat)
-- **Ekspor CSV** (`/admin-panel/reports/export.csv`) dengan UTF-8 BOM, pemisah titik koma (`;`) untuk Excel berbahasa Indonesia, dan proteksi CSV injection
+- Verifikasi tiket lewat kode booking atau QR
+- Laporan penjualan per event dan ekspor CSV
 
-## REST API (Django Ninja)
-
-API tersedia di `/api/` dengan dokumentasi interaktif Swagger di `/api/docs`.
-Autentikasi menggunakan sesi Django (`django_auth`) dan proteksi CSRF melalui header `X-CSRFToken`.
-
-| Grup     | Method | Endpoint                        | Keterangan                                           |
-| -------- | ------ | ------------------------------- | ---------------------------------------------------- |
-| Kategori | `GET`  | `/api/categories`               | Daftar kategori event                                |
-| Event    | `GET`  | `/api/events`                   | Daftar event aktif (filter `category`, `q`, paging)  |
-| Event    | `GET`  | `/api/events/{event_id}`        | Detail event aktif (termasuk flag `is_past`)         |
-| Akun     | `GET`  | `/api/auth/csrf`                | Ambil token CSRF dan set cookie `csrftoken`          |
-| Akun     | `GET`  | `/api/auth/me`                  | Status login dan profil pengguna saat ini            |
-| Akun     | `POST` | `/api/auth/register`            | Daftar akun baru dan langsung masuk                  |
-| Akun     | `POST` | `/api/auth/login`               | Masuk dengan username dan kata sandi                 |
-| Akun     | `POST` | `/api/auth/logout`              | Keluar dari sesi saat ini                            |
-| Pesanan  | `POST` | `/api/bookings`                 | Buat pesanan baru (memakai `services.py`)            |
-| Pesanan  | `GET`  | `/api/bookings`                 | Daftar pesanan milik sendiri (filter `status`, paging) |
-| Pesanan  | `GET`  | `/api/bookings/{booking_id}`    | Detail pesanan milik sendiri                         |
-| Pesanan  | `POST` | `/api/bookings/{booking_id}/cancel` | Batalkan pesanan `pending` milik sendiri         |
-
-> Semua endpoint `POST` membutuhkan header `X-CSRFToken` dari `GET /api/auth/csrf`.
+**REST API** (`/api/`, dokumentasi Swagger di `/api/docs`)
+- Katalog event dan kategori
+- Daftar, masuk, keluar, dan status login
+- Buat pesanan, daftar pesanan saya, detail, dan batalkan
 
 ## Aturan Bisnis
 
-- Kuota dikunci dengan `transaction.atomic()` dan `select_for_update()`, sehingga
-  tiket tidak bisa terjual melebihi kuota walau dipesan bersamaan (baik lewat web maupun API).
-- Status booking: `pending` -> `paid` / `cancelled`; `paid` -> `cancelled`. `cancelled` final.
-- Pembatalan mengembalikan kuota tepat satu kali.
-- Booking `pending` kedaluwarsa setelah 30 menit (dapat diatur lewat `BOOKING_EXPIRY_MINUTES`)
-  dan dibatalkan otomatis melalui `manage.py expire_bookings`.
-- Pendapatan dan tiket terjual hanya dihitung dari booking `paid`.
-- Harga disimpan di booking (`unit_price`), jadi perubahan harga event tidak memengaruhi pesanan lama.
-- Email notifikasi dikirim lewat `transaction.on_commit()` sehingga tidak menahan kunci baris database dan kegagalan pengiriman email tidak membatalkan transaksi.
-- Seluruh logika kuota dan transaksi dipusatkan di `app/bookings/services.py` dan dipakai ulang oleh web maupun REST API.
+- **Kuota aman dari balapan.** Setiap perubahan kuota memakai `transaction.atomic()` dan
+  `select_for_update()`, sehingga tiket tidak bisa terjual melebihi kuota walau dipesan bersamaan.
+- **Satu sumber aturan.** Situs, admin panel, dan API semuanya memanggil `app/bookings/services.py`.
+- **Status pesanan:** `pending` menjadi `paid` atau `cancelled`; `paid` menjadi `cancelled`;
+  `cancelled` bersifat final. Pembatalan mengembalikan kuota tepat satu kali.
+- **Batas waktu bayar.** Pesanan `pending` kedaluwarsa setelah 30 menit (dapat diatur) dan
+  dibatalkan otomatis lewat `manage.py expire_bookings`.
+- **Siklus hidup event.**
+  - `is_active` = tampil di katalog. Tidak aktif berarti draf.
+  - `status` = `published` atau `cancelled`. Hanya berubah lewat fitur batalkan event.
+  - `sale_start` dan `sale_end` (opsional) membatasi jendela penjualan.
+  - `Event.sales_state()` menentukan apakah event bisa dipesan: `open`, `sold_out`, `not_started`,
+    `closed`, `started`, `cancelled`, atau `hidden`.
+- **Pembayaran dikonfirmasi manual** oleh admin. Belum ada payment gateway.
+- **Harga disimpan pada pesanan** (`unit_price`), jadi perubahan harga event tidak memengaruhi pesanan lama.
+- **Pendapatan dan tiket terjual** hanya dihitung dari pesanan lunas.
+- **Pembatasan percobaan login.** Setelah 5 kali gagal untuk kombinasi username dan alamat IP,
+  akses dikunci 15 menit. Berlaku untuk halaman masuk situs, `/admin/`, dan API.
 
 ## Menjalankan (Docker)
 
@@ -72,10 +63,8 @@ docker compose exec app python manage.py createsuperuser
 docker compose exec app python manage.py seed_data   # data contoh (opsional)
 ```
 
-- Situs utama: http://localhost
-- Admin panel: http://localhost/admin-panel/ (login sebagai akun staf)
-- Django admin: http://localhost/admin/
-- Dokumentasi API (Swagger): http://localhost/api/docs
+Buka http://localhost. Admin panel di http://localhost/admin-panel/ (akun staf),
+Django admin di http://localhost/admin/, Swagger di http://localhost/api/docs.
 
 Membuat `SECRET_KEY`:
 
@@ -86,20 +75,52 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 Jika port 80 dipakai program lain, ubah `"80:80"` menjadi `"8080:80"` di `docker-compose.yml`
 dan set `CSRF_TRUSTED_ORIGINS=http://localhost:8080` di `.env`.
 
-### Konfigurasi Email (Opsional)
+Untuk pengembangan, buat `docker-compose.override.yml` (tidak ikut Git) agar folder `app/`
+terhubung ke container dan kode termuat ulang otomatis.
 
-Secara default di lingkungan lokal, email ditampilkan di log/console aplikasi. Untuk mengirim email sungguhan lewat SMTP, isi variabel berikut di `.env`:
+### Variabel `.env`
 
-```env
-SITE_URL=https://domainanda.com
-EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
-EMAIL_HOST=smtp.example.com
-EMAIL_PORT=587
-EMAIL_HOST_USER=user
-EMAIL_HOST_PASSWORD=password
-EMAIL_USE_TLS=True
-DEFAULT_FROM_EMAIL=TiketKu <noreply@domainanda.com>
-```
+| Variabel | Fungsi | Bawaan |
+|---|---|---|
+| `SECRET_KEY` | Kunci rahasia Django (wajib, beda di server) | tidak ada |
+| `DEBUG` | Mode debug | `False` |
+| `ALLOWED_HOSTS` | Host yang diizinkan, dipisah koma | `localhost,127.0.0.1` |
+| `CSRF_TRUSTED_ORIGINS` | Asal tepercaya untuk CSRF, lengkap dengan `http://` atau `https://` | kosong |
+| `SECURE_COOKIES`, `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS` | Aktifkan setelah HTTPS terpasang | `False`, `False`, `0` |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database (wajib) | tidak ada |
+| `POSTGRES_HOST`, `POSTGRES_PORT` | Alamat database | `db`, `5432` |
+| `BOOKING_EXPIRY_MINUTES` | Batas waktu bayar | `30` |
+| `SITE_URL` | Alamat dasar untuk tautan di email | `http://localhost` |
+| `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL` | Pengiriman email | email dicetak di log |
+| `AXES_FAILURE_LIMIT`, `AXES_COOLOFF_MINUTES` | Batas gagal login dan lama penguncian | `5`, `15` |
+
+## REST API
+
+Dokumentasi interaktif: `/api/docs`. Spesifikasi: `/api/openapi.json`.
+
+| Endpoint | Fungsi | Login |
+|---|---|---|
+| `GET /api/categories` | Daftar kategori | tidak |
+| `GET /api/events` | Daftar event (`category`, `q`, `page`, `page_size`) | tidak |
+| `GET /api/events/{id}` | Detail event | tidak |
+| `GET /api/auth/csrf` | Ambil token CSRF | tidak |
+| `GET /api/auth/me` | Status login | tidak |
+| `POST /api/auth/register` | Daftar | tidak |
+| `POST /api/auth/login` | Masuk | tidak |
+| `POST /api/auth/logout` | Keluar | ya |
+| `POST /api/bookings` | Buat pesanan | ya |
+| `GET /api/bookings` | Pesanan saya (`status`, `page`, `page_size`) | ya |
+| `GET /api/bookings/{id}` | Detail pesanan saya | ya |
+| `POST /api/bookings/{id}/cancel` | Batalkan pesanan yang menunggu | ya |
+
+Cara autentikasi: sesi cookie yang sama dengan situs, ditambah token CSRF.
+Ambil token dari `GET /api/auth/csrf`, lalu kirim di header `X-CSRFToken` pada setiap permintaan POST.
+
+Kode hasil: `200`/`201` berhasil, `400` aturan bisnis (pesan di `detail`), `401` belum masuk,
+`403` token CSRF salah, `404` tidak ditemukan atau bukan milik Anda, `422` format input salah,
+`429` terlalu banyak percobaan login.
+
+Catatan: waktu dalam API berformat UTC (akhiran `Z`). Harga dikirim sebagai angka Rupiah.
 
 ## Menjalankan Tes
 
@@ -107,51 +128,62 @@ DEFAULT_FROM_EMAIL=TiketKu <noreply@domainanda.com>
 docker compose exec app python manage.py test --noinput
 ```
 
-Cakupan tes meliputi:
+Tes mencakup perhitungan kuota, validasi input, status pesanan, siklus hidup event dan pembatalan event,
+hak akses halaman dan API, perlindungan CSRF, pembatasan login, email notifikasi, laporan dan CSV,
+dan pembelian bersamaan (beberapa thread berebut tiket terakhir).
 
-- Perhitungan kuota, validasi input, dan transisi status booking
-- Pembelian bersamaan (beberapa thread berebut tiket terakhir)
-- Hak akses halaman web & panel admin
-- Detail tiket cetak, QR code SVG, dan verifikasi tiket staf
-- Laporan penjualan per event dan keamanan ekspor CSV
-- Notifikasi email (pembuatan, pembayaran, pembatalan)
-- Endpoint REST API: katalog event, autentikasi + CSRF, dan pemesanan
+Catatan untuk penulis tes: gunakan `client.force_login(user)`, bukan `client.login(...)`.
 
 ## Perintah Berguna
 
-| Tujuan                       | Perintah                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------ |
-| Batalkan booking kedaluwarsa | `docker compose exec app python manage.py expire_bookings`               |
-| Migrasi setelah ubah model   | `docker compose exec app python manage.py makemigrations` lalu `migrate` |
-| Log aplikasi                 | `docker compose logs -f app`                                             |
-| Backup database              | `./scripts/backup.sh`                                                    |
+| Tujuan | Perintah |
+|---|---|
+| Batalkan pesanan kedaluwarsa | `docker compose exec app python manage.py expire_bookings` |
+| Isi data contoh | `docker compose exec app python manage.py seed_data` |
+| Buka kunci login | `docker compose exec app python manage.py axes_reset` |
+| Migrasi setelah ubah model | `makemigrations` lalu `migrate` (lewat `docker compose exec app python manage.py ...`) |
+| Log aplikasi | `docker compose logs -f app` |
+| Backup database | `scripts/backup.sh` (Linux) |
 
 ## Struktur Proyek
 
 ```text
 app/
-  config/      pengaturan, URL web, dan panel_urls
-  accounts/    register, login, logout
-  events/      Category, Event, katalog, admin panel, reports.py, report_views.py
-  bookings/    Booking, services.py, qr.py, notifications.py, admin panel, verifikasi
-  api/         REST API Django Ninja (auth, events, bookings, schemas, tests)
+  config/      pengaturan, routing, respons penguncian login
+  accounts/    daftar, masuk, keluar, dekorator staf
+  events/      Category, Event, katalog, admin panel (event, kategori, laporan)
+  bookings/    Booking, services.py (semua aturan kuota), email, QR, admin panel (transaksi, verifikasi)
+  api/         REST API (Django Ninja): katalog, autentikasi, pemesanan
   templates/   Django Templates + Tailwind CSS (CDN)
 nginx/         konfigurasi reverse proxy
 scripts/       backup database
-docs/          panduan deploy
 ```
+
+## Keamanan
+
+- Token CSRF pada semua POST, termasuk API.
+- Halaman admin dilindungi dekorator staf di setiap view.
+- Pesanan milik orang lain dijawab 404 (tidak membocorkan keberadaan).
+- Pembatasan percobaan login per username dan alamat IP (django-axes).
+- Alamat IP pengunjung dibaca dari header `X-Real-IP` yang diisi Nginx. Karena itu container aplikasi
+  tidak boleh dibuka langsung ke internet; satu-satunya pintu masuk adalah Nginx.
+- Rahasia hanya di `.env`, yang tidak ikut Git.
 
 ## Batasan Versi Ini
 
 - Satu event memiliki satu jadwal dan satu harga (bioskop: satu jam tayang = satu event).
-- Pembayaran dikonfirmasi manual oleh admin (belum terintegrasi payment gateway).
-- Belum ada pemilihan kursi dan tipe tiket (mis. VIP / Reguler).
-- Antarmuka frontend SPA (Vue.js) belum dibangun; REST API sudah siap dipakai.
-- Tailwind CSS dimuat lewat CDN; cukup untuk demo, namun kurang ideal untuk produksi berskala besar.
+- Pembayaran dikonfirmasi manual, belum ada payment gateway dan belum ada catatan pembayaran terpisah.
+- Satu pesanan memiliki satu kode (belum ada tiket individual dan check-in).
+- Email dikirim langsung saat permintaan diproses, belum lewat antrean latar belakang.
+- Baru dua peran (pembeli dan staf). Peran Penyelenggara (EO) belum ada, jadi semua event dikelola staf.
+- Belum ada lupa kata sandi dan profil pengguna.
+- API belum mencakup sisi admin.
+- Tailwind dimuat lewat CDN, cukup untuk demo.
+- Belum di-deploy ke server publik.
 
 ## Rencana Pengembangan
 
-Frontend Vue.js yang mengonsumsi REST API TiketKu, integrasi payment gateway,
-jadwal dan pemilihan kursi bioskop, serta dukungan beberapa tipe tiket per event.
-
-Panduan deploy ke VPS: [docs/DEPLOY.md](docs/DEPLOY.md)
+Urutan yang direncanakan: **tiga peran** (Pembeli, Penyelenggara/EO, Admin Platform) dengan kepemilikan event,
+pembayaran tercatat (unggah bukti, verifikasi, refund), tiket individual dan check-in, jejak audit dan manajemen
+pengguna, akun (lupa dan ganti kata sandi, profil), API penyelenggara dan admin, lalu frontend Vue yang memakai API
+ini. Rincian dan keputusan arsitektur ada di [Blueprint_Tiket_App.md](Blueprint_Tiket_App.md).

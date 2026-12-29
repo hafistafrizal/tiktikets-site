@@ -46,11 +46,13 @@
           <td class="whitespace-nowrap px-4 py-3">{{ e.price|rupiah }}</td>
           <td class="px-4 py-3">{{ e.sold }} / {{ e.capacity }}</td>
           <td class="px-4 py-3">
-            {% if e.is_active %}<span class="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-700">Aktif</span>
-            {% else %}<span class="rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-600">Nonaktif</span>{% endif %}
+            {% if e.status == "cancelled" %}<span class="rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-700">Dibatalkan</span>
+            {% elif e.is_active %}<span class="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-700">Terbit</span>
+            {% else %}<span class="rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-600">Draf</span>{% endif %}
           </td>
           <td class="whitespace-nowrap px-4 py-3 text-right">
             <a href="{% url 'panel:event_edit' e.pk %}" class="text-indigo-600 hover:underline">Edit</a>
+            {% if e.status != "cancelled" %}<a href="{% url 'panel:event_cancel' e.pk %}" class="ml-3 text-red-600 hover:underline">Batalkan</a>{% endif %}
             <form method="post" action="{% url 'panel:event_delete' e.pk %}" class="ml-3 inline"
                   onsubmit="return confirm('Hapus event ini? Jika sudah punya pesanan, event hanya dinonaktifkan.');">
               {% csrf_token %}

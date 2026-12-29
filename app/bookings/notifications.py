@@ -44,6 +44,20 @@ def _build(booking, kind):
         subject = f"Pembayaran {booking.booking_code} dikonfirmasi"
         intro = "Pembayaran Anda sudah dikonfirmasi dan tiket Anda berlaku."
         action = f"Tunjukkan kode atau QR pada halaman tiket saat masuk: {ticket_url}"
+    elif kind == "event_cancelled":
+        subject = f"Event dibatalkan, pesanan {booking.booking_code}"
+        intro = "Mohon maaf, event berikut dibatalkan oleh penyelenggara."
+        action = ""
+        if event.cancel_reason:
+            action += f"Alasan: {event.cancel_reason}\n"
+        action += "Pesanan Anda otomatis dibatalkan."
+        if booking.paid_at:
+            action += (
+                " Karena pesanan ini sudah dibayar, pengembalian dana penuh akan "
+                "diproses oleh admin. Hubungi admin untuk konfirmasi."
+            )
+        else:
+            action += " Anda tidak perlu melakukan pembayaran."
     else:
         subject = f"Pesanan {booking.booking_code} dibatalkan"
         intro = "Pesanan berikut sudah dibatalkan."

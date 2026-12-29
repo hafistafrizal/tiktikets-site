@@ -22,4 +22,5 @@ urlpatterns = [
     path("verify/<str:code>/", bookings_views.verify_ticket, name="verify_code"),
     path("reports/", report_views.sales_report, name="report"),
     path("reports/export.csv", report_views.sales_report_csv, name="report_csv"),
+    path("events/<int:pk>/cancel/", events_views.event_cancel, name="event_cancel"),
 ]

@@ -3,5 +3,6 @@ django-ninja>=1.4,<2
 psycopg[binary]>=3.2,<4
 gunicorn>=22
 pillow>=10
+django-axes[ipware]>=8,<9
 
 qrcode>=7.4,<9

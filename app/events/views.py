@@ -10,7 +10,9 @@ PAGE_SIZE = 12
 
 def home(request):
     events = Event.objects.filter(
-        is_active=True, event_date__gt=timezone.now()
+        is_active=True,
+        status=Event.Status.PUBLISHED,
+        event_date__gt=timezone.now(),
     ).select_related("category")
 
     q = request.GET.get("q", "").strip()
@@ -44,8 +46,14 @@ def event_detail(request, pk):
     event = get_object_or_404(
         Event.objects.select_related("category"), pk=pk, is_active=True
     )
+    state = event.sales_state()
     return render(
         request,
         "events/detail.html",
-        {"event": event, "is_past": event.event_date <= timezone.now()},
+        {
+            "event": event,
+            "is_past": event.event_date <= timezone.now(),
+            "sales_state": state,
+            "sales_message": Event.SALES_MESSAGES.get(state, ""),
+        },
     )

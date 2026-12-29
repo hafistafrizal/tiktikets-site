@@ -28,13 +28,14 @@ def create_booking(user, event_id, quantity):
     if not 1 <= quantity <= MAX_PER_BOOKING:
         raise BookingError(f"Jumlah tiket harus antara 1 dan {MAX_PER_BOOKING}.")
 
-    # Kunci baris event: pembeli lain menunggu sampai transaksi ini selesai.
+    # Kunci baris event: pembeli lain, dan pembatalan event, menunggu sampai transaksi ini selesai.
     event = get_object_or_404(
         Event.objects.select_for_update(), pk=event_id, is_active=True
     )
 
-    if event.event_date <= timezone.now():
-        raise BookingError("Event ini sudah berlangsung.")
+    state = event.sales_state()
+    if state != "open":
+        raise BookingError(Event.SALES_MESSAGES[state])
     if event.quota < quantity:
         raise BookingError("Maaf, sisa kuota tidak mencukupi.")
 
@@ -55,7 +56,7 @@ def create_booking(user, event_id, quantity):
     return booking
 
 
-def _apply_status(booking, new_status):
+def _apply_status(booking, new_status, notify_kind=None):
     """Wajib dipanggil di dalam transaksi, dengan booking yang sudah dikunci."""
     if new_status not in ALLOWED_TRANSITIONS.get(booking.status, set()):
         raise BookingError("Perubahan status tidak diizinkan.")
@@ -73,15 +74,13 @@ def _apply_status(booking, new_status):
 
     booking.status = new_status
     booking.save()
-    notify_after_commit(
-        booking, "paid" if new_status == Booking.Status.PAID else "cancelled"
-    )
+    kind = notify_kind or ("paid" if new_status == Booking.Status.PAID else "cancelled")
+    notify_after_commit(booking, kind)
     return booking
 
 
 @transaction.atomic
 def change_status(booking_id, new_status):
-    """Dipakai admin (Milestone 6) dan perintah kedaluwarsa (Milestone 7)."""
     try:
         booking = Booking.objects.select_for_update().get(pk=booking_id)
     except Booking.DoesNotExist:
@@ -91,7 +90,6 @@ def change_status(booking_id, new_status):
 
 @transaction.atomic
 def cancel_own_booking(booking_id, user):
-    """Pembatalan oleh pemilik. Hanya untuk booking yang masih pending."""
     booking = (
         Booking.objects.select_for_update().filter(pk=booking_id, user=user).first()
     )
@@ -103,16 +101,38 @@ def cancel_own_booking(booking_id, user):
         )
     return _apply_status(booking, Booking.Status.CANCELLED)
 
+
 @transaction.atomic
 def expire_booking(booking_id):
-    """Batalkan satu booking pending yang sudah lewat batas waktu.
-
-    Mengembalikan True jika dibatalkan. False jika booking tidak ada,
-    belum kedaluwarsa, atau statusnya sudah berubah (misalnya baru dibatalkan user).
-    Status dicek ulang setelah baris dikunci, jadi aman dari kondisi balapan.
-    """
     booking = Booking.objects.select_for_update().filter(pk=booking_id).first()
     if booking is None or not booking.is_expired:
         return False
     _apply_status(booking, Booking.Status.CANCELLED)
     return True
+
+
+@transaction.atomic
+def cancel_event(event_id, reason=""):
+    """Membatalkan event beserta semua pesanannya yang masih berlaku.
+
+    Mengembalikan jumlah pesanan yang ikut dibatalkan. Pesanan lunas tetap
+    mencatat `paid_at`, sebagai tanda bahwa dananya perlu dikembalikan.
+    """
+    event = get_object_or_404(Event.objects.select_for_update(), pk=event_id)
+    if event.status == Event.Status.CANCELLED:
+        raise BookingError("Event ini sudah dibatalkan.")
+
+    event.status = Event.Status.CANCELLED
+    event.cancelled_at = timezone.now()
+    event.cancel_reason = (reason or "").strip()[:200]
+    event.save(update_fields=["status", "cancelled_at", "cancel_reason", "updated_at"])
+
+    active = Booking.objects.select_for_update().filter(
+        event_id=event.pk,
+        status__in=[Booking.Status.PENDING, Booking.Status.PAID],
+    ).order_by("pk")
+    count = 0
+    for booking in active:
+        _apply_status(booking, Booking.Status.CANCELLED, notify_kind="event_cancelled")
+        count += 1
+    return count
