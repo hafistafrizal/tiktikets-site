@@ -5,6 +5,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.http import HttpResponse
 from django.urls import reverse
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+
+from wallet.services import get_wallet
 
 from events.models import Event
 
@@ -18,22 +22,27 @@ def checkout(request, event_id):
     event = get_object_or_404(Event, pk=event_id, is_active=True)
 
     if request.method == "POST":
+        name = request.POST.get("buyer_name", "").strip()
+        email = request.POST.get("buyer_email", "").strip()
+        method = request.POST.get("method", "")
         try:
             quantity = int(request.POST.get("quantity", ""))
-        except ValueError:
-            messages.error(request, "Jumlah tiket tidak valid.")
+            if not name or method not in ("wallet", "later"):
+                raise ValueError
+            validate_email(email)
+        except (ValueError, ValidationError):
+            messages.error(request, "Lengkapi nama, email, jumlah, dan cara bayar.")
             return redirect("bookings:checkout", event_id=event_id)
 
         try:
-            booking = services.create_booking(request.user, event_id, quantity)
+            booking = services.create_booking(request.user, event_id, quantity, name, email)
         except services.BookingError as e:
             messages.error(request, str(e))
             return redirect("bookings:checkout", event_id=event_id)
 
-        messages.success(
-            request,
-            f"Pemesanan berhasil! Kode booking Anda: {booking.booking_code}.",
-        )
+        if method == "wallet":
+            return _pay(request, booking.pk)
+        messages.success(request, f"Pesanan {booking.booking_code} dibuat. Segera bayar.")
         return redirect("bookings:my_tickets")
 
     state = event.sales_state()
@@ -41,12 +50,29 @@ def checkout(request, event_id):
         messages.error(request, Event.SALES_MESSAGES[state])
         return redirect("events:detail", pk=event_id)
 
-    max_qty = min(services.MAX_PER_BOOKING, event.quota)
-    return render(
-        request,
-        "bookings/checkout.html",
-        {"event": event, "quantities": range(1, max_qty + 1)},
-    )
+    return render(request, "bookings/checkout.html", {
+        "event": event,
+        "quantities": range(1, min(services.MAX_PER_BOOKING, event.quota) + 1),
+        "balance": get_wallet(request.user).balance,
+        "buyer_name": request.user.get_full_name() or request.user.username,
+    })
+
+
+def _pay(request, booking_id):
+    """Pesanan tetap tersimpan bila pembayaran gagal, supaya bisa dibayar lagi."""
+    try:
+        services.pay_with_wallet(booking_id, request.user)
+    except services.BookingError as e:
+        messages.error(request, f"{e} Pesanan disimpan, bayar sebelum batas waktunya.")
+        return redirect("wallet:home")
+    messages.success(request, "Pembayaran berhasil. Tiket Anda sudah berlaku.")
+    return redirect("bookings:my_tickets")
+
+
+@login_required
+@require_POST
+def pay(request, pk):
+    return _pay(request, pk)
 
 
 @login_required

@@ -76,10 +76,11 @@ def send_booking_email(booking_id, kind):
     """Kegagalan kirim email hanya dicatat di log dan tidak membatalkan pesanan."""
     try:
         booking = Booking.objects.select_related("event", "user").get(pk=booking_id)
-        if not booking.user.email:
+        recipient = booking.buyer_email or booking.user.email
+        if not recipient:
             return
         subject, body = _build(booking, kind)
-        send_mail(subject, body, None, [booking.user.email])
+        send_mail(subject, body, None, [recipient])
     except Exception:
         logger.exception("Gagal mengirim email '%s' untuk booking %s", kind, booking_id)
 

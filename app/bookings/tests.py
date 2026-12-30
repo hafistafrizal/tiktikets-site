@@ -192,7 +192,10 @@ class ViewTests(TestCase):
     def test_checkout_post_creates_booking(self):
         self.client.force_login(self.user)
         url = reverse("bookings:checkout", args=[self.event.pk])
-        resp = self.client.post(url, {"quantity": "2"})
+        resp = self.client.post(url, {
+            "quantity": "2", "buyer_name": "Budi",
+            "buyer_email": "budi@example.com", "method": "later",
+        })
         self.assertRedirects(resp, reverse("bookings:my_tickets"))
         self.assertEqual(Booking.objects.filter(user=self.user).count(), 1)
         self.assertEqual(self.quota(), 8)

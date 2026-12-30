@@ -5,63 +5,51 @@
 
 {% block content %}
 <a href="{% url 'events:detail' event.pk %}" class="text-sm text-indigo-600 hover:underline">&laquo; Kembali ke detail event</a>
+<h1 class="mt-3 text-2xl font-bold">Checkout &amp; Pembayaran</h1>
 
-<div class="mx-auto mt-4 max-w-lg rounded-xl bg-white p-6 shadow">
-  <h1 class="text-xl font-bold">Pesan Tiket</h1>
-
-  <div class="mt-4 rounded-lg bg-slate-50 p-4 text-sm">
-    <p class="font-semibold">{{ event.title }}</p>
-    <p class="text-slate-500">{{ event.event_date|date:"l, j F Y, H:i" }} WIB</p>
-    <p class="text-slate-500">{{ event.location }}</p>
-    <p class="mt-2">Harga per tiket: <strong>{{ event.price|rupiah }}</strong></p>
-    <p class="text-slate-500">Sisa kuota: {{ event.quota }}</p>
-  </div>
-
-  <form method="post" class="mt-5 space-y-4" id="checkout-form"
-    data-price="{{ event.price|stringformat:'d' }}">
+<div class="mt-4 grid gap-6 md:grid-cols-3">
+  <form method="post" class="space-y-4 rounded-xl bg-white p-6 shadow md:col-span-2">
     {% csrf_token %}
-    <div>
-      <label for="quantity" class="mb-1 block text-sm font-medium">Jumlah tiket</label>
-      <select name="quantity" id="quantity"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+    <h2 class="font-semibold">Data Pemesan</h2>
+    <label class="block text-sm">Nama lengkap
+      <input name="buyer_name" value="{{ buyer_name }}" maxlength="100" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+    </label>
+    <label class="block text-sm">Email pengiriman e-tiket
+      <input type="email" name="buyer_email" value="{{ user.email }}" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+    </label>
+    <label class="block text-sm">Jumlah tiket
+      <select name="quantity" id="quantity" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
         {% for n in quantities %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
       </select>
-    </div>
+    </label>
 
-    <div class="flex items-center justify-between rounded-lg bg-indigo-50 px-4 py-3">
-      <span class="text-sm text-slate-600">Total (perkiraan)</span>
-      <span id="total" class="text-lg font-bold text-indigo-700">{{ event.price|rupiah }}</span>
-    </div>
-
-    <button type="submit" id="submit-btn"
-            class="w-full rounded-lg bg-indigo-600 py-2.5 font-medium text-white hover:bg-indigo-700 disabled:opacity-60">
-      Buat Pesanan
-    </button>
-    <p class="text-xs text-slate-500">
-      Total akhir dihitung ulang oleh server. Pesanan harus dibayar dalam batas waktu tertentu,
-      jika tidak akan dibatalkan otomatis.
-    </p>
+    <h2 class="pt-2 font-semibold">Metode Pembayaran</h2>
+    <label class="block rounded-lg border px-4 py-3 text-sm">
+      <input type="radio" name="method" value="wallet" checked> Saldo ({% if balance %}{{ balance|rupiah }}{% else %}Rp0{% endif %})
+      <a href="{% url 'wallet:home' %}" class="ml-2 text-indigo-600">Isi saldo</a>
+    </label>
+    <label class="block rounded-lg border px-4 py-3 text-sm">
+      <input type="radio" name="method" value="later"> Bayar nanti (simpan pesanan 30 menit)
+    </label>
+    <button type="submit" class="w-full rounded-lg bg-indigo-600 py-2.5 font-medium text-white hover:bg-indigo-700">Konfirmasi Pesanan</button>
   </form>
+
+  <aside class="h-fit rounded-xl bg-white p-6 shadow">
+    <h2 class="font-semibold">Ringkasan Pesanan</h2>
+    <p class="mt-3 text-xs font-semibold uppercase text-indigo-600">{{ event.category.name }}</p>
+    <p class="font-bold">{{ event.title }}</p>
+    <p class="text-sm text-slate-500">{{ event.event_date|date:"j F Y, H:i" }} WIB</p>
+    <p class="text-sm text-slate-500">{{ event.location }}</p>
+    <p class="mt-3 border-t pt-3 text-sm">Harga per tiket: {{ event.price|rupiah }}</p>
+    <p class="mt-2 flex justify-between font-semibold">Total <span id="total" data-price="{{ event.price|stringformat:'d' }}" class="text-indigo-600">{{ event.price|rupiah }}</span></p>
+  </aside>
 </div>
 
 <script>
-  const price = Number(document.getElementById("checkout-form").dataset.price);
-  const select = document.getElementById("quantity");
   const total = document.getElementById("total");
-  const fmt = new Intl.NumberFormat("id-ID");
-
-  function update() {
-    const sum = price * Number(select.value);
-    total.textContent = sum === 0 ? "Gratis" : "Rp" + fmt.format(sum);
-  }
-  select.addEventListener("change", update);
-  update();
-
-  // Cegah klik ganda
-  document.getElementById("checkout-form").addEventListener("submit", function () {
-    const btn = document.getElementById("submit-btn");
-    btn.disabled = true;
-    btn.textContent = "Memproses...";
+  document.getElementById("quantity").addEventListener("change", (e) => {
+    const sum = Number(total.dataset.price) * Number(e.target.value);
+    total.textContent = sum === 0 ? "Gratis" : "Rp" + new Intl.NumberFormat("id-ID").format(sum);
   });
 </script>
 {% endblock %}

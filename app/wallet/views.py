@@ -36,7 +36,7 @@ def wallet_page(request):
     return render(request, "wallet/wallet.html", {
         "wallet": wallet,
         "page_obj": page_obj,
-        "methods": Payment.Method.choices,
+        "methods": [(m.value, m.label) for m in Payment.EXTERNAL_METHODS],
         "simulation": settings.PAYMENT_SIMULATION,
     })
 

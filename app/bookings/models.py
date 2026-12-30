@@ -15,6 +15,8 @@ class Booking(models.Model):
         "events.Event", on_delete=models.PROTECT, related_name="bookings"
     )
     quantity = models.PositiveIntegerField()
+    buyer_name = models.CharField(max_length=100, blank=True)
+    buyer_email = models.EmailField(blank=True)
     unit_price = models.DecimalField(max_digits=12, decimal_places=0)
     total_price = models.DecimalField(max_digits=14, decimal_places=0)
     booking_code = models.CharField(max_length=20, unique=True)

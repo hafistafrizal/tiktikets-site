@@ -6,6 +6,8 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
+from wallet.models import Payment
+from wallet import services as wallet_services
 from events.models import Event
 
 from .models import Booking
@@ -24,7 +26,7 @@ class BookingError(Exception):
 
 
 @transaction.atomic
-def create_booking(user, event_id, quantity):
+def create_booking(user, event_id, quantity, buyer_name="", buyer_email=""):
     if not 1 <= quantity <= MAX_PER_BOOKING:
         raise BookingError(f"Jumlah tiket harus antara 1 dan {MAX_PER_BOOKING}.")
 
@@ -46,6 +48,8 @@ def create_booking(user, event_id, quantity):
         user=user,
         event=event,
         quantity=quantity,
+        buyer_name=(buyer_name.strip() or user.get_full_name() or user.get_username())[:100],
+        buyer_email=buyer_email.strip() or user.email,
         unit_price=event.price,
         total_price=event.price * quantity,
         booking_code=f"TKT-{uuid.uuid4().hex[:10].upper()}",
@@ -136,3 +140,35 @@ def cancel_event(event_id, reason=""):
         _apply_status(booking, Booking.Status.CANCELLED, notify_kind="event_cancelled")
         count += 1
     return count
+
+@transaction.atomic
+def pay_with_wallet(booking_id, user):
+    """Potong saldo dan lunasi pesanan dalam satu transaksi. Aman jika diklik dua kali."""
+    booking = (
+        Booking.objects.select_for_update().filter(pk=booking_id, user=user).first()
+    )
+    if booking is None:
+        raise BookingError("Booking tidak ditemukan.")
+    if booking.status == Booking.Status.PAID:
+        return booking
+    if booking.status != Booking.Status.PENDING or booking.is_expired:
+        raise BookingError("Pesanan ini sudah tidak bisa dibayar.")
+
+    amount = int(booking.total_price)
+    if amount:  # tiket gratis tidak memotong saldo
+        try:
+            wallet_services.pay(user, booking, amount, f"booking-{booking.pk}")
+        except wallet_services.WalletError as e:
+            raise BookingError(str(e))
+        Payment.objects.create(
+            user=user,
+            booking=booking,
+            purpose=Payment.Purpose.BOOKING,
+            method=Payment.Method.WALLET,
+            amount=amount,
+            status=Payment.Status.SUCCESS,
+            reference=f"PAY-{uuid.uuid4().hex[:12].upper()}",
+            expires_at=booking.expires_at or timezone.now(),
+            paid_at=timezone.now(),
+        )
+    return _apply_status(booking, Booking.Status.PAID)

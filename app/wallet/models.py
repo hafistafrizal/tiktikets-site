@@ -66,6 +66,9 @@ class Payment(models.Model):
         QRIS = "qris", "QRIS"
         VA = "va", "Virtual Account (bank)"
         EWALLET = "ewallet", "E-Wallet"
+        WALLET = "wallet", "Saldo"
+
+    EXTERNAL_METHODS = [Method.QRIS, Method.VA, Method.EWALLET]
 
     class Status(models.TextChoices):
         PENDING = "pending", "Menunggu"

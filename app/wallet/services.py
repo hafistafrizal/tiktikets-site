@@ -99,7 +99,7 @@ def create_topup(user, amount, method):
     """Membuat tagihan top-up. Saldo baru bertambah setelah confirm_payment."""
     if type(amount) is not int or not TOPUP_MIN <= amount <= TOPUP_MAX:
         raise WalletError("Top-up minimal Rp10.000 dan maksimal Rp2.000.000.")
-    if method not in Payment.Method.values:
+    if method not in Payment.EXTERNAL_METHODS:
         raise WalletError("Metode pembayaran tidak dikenal.")
     if get_wallet(user).balance + amount > BALANCE_MAX:
         raise WalletError(f"Saldo maksimal Rp{BALANCE_MAX:,}.".replace(",", "."))
