@@ -65,7 +65,7 @@ class Payment(models.Model):
 
     class Method(models.TextChoices):
         QRIS = "qris", "QRIS"
-        VA = "va", "Virtual Account (bank)"
+        VA = "va", "Virtual Account (Bank)"
         EWALLET = "ewallet", "E-Wallet"
         WALLET = "wallet", "Saldo"
 
