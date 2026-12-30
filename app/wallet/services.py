@@ -1,11 +1,16 @@
-"""Satu-satunya tempat saldo boleh berubah."""
-from django.db import transaction
+import uuid
+from datetime import timedelta
 
-from .models import Wallet, WalletTransaction
+from django.db import transaction
+from django.utils import timezone
+
+from .models import Payment, Wallet, WalletTransaction
 
 TOPUP_MIN = 10_000
 TOPUP_MAX = 2_000_000
 BALANCE_MAX = 10_000_000  # hanya membatasi top-up, refund selalu diterima
+
+PAYMENT_MINUTES = 30
 
 Type = WalletTransaction.Type
 
@@ -87,3 +92,49 @@ def refund(booking, amount, key):
     return _apply(
         booking.user, Type.REFUND, amount, key, booking, f"Refund {booking.booking_code}"
     )
+
+
+
+def create_topup(user, amount, method):
+    """Membuat tagihan top-up. Saldo baru bertambah setelah confirm_payment."""
+    if type(amount) is not int or not TOPUP_MIN <= amount <= TOPUP_MAX:
+        raise WalletError("Top-up minimal Rp10.000 dan maksimal Rp2.000.000.")
+    if method not in Payment.Method.values:
+        raise WalletError("Metode pembayaran tidak dikenal.")
+    if get_wallet(user).balance + amount > BALANCE_MAX:
+        raise WalletError(f"Saldo maksimal Rp{BALANCE_MAX:,}.".replace(",", "."))
+    return Payment.objects.create(
+        user=user,
+        purpose=Payment.Purpose.TOPUP,
+        method=method,
+        amount=amount,
+        reference=f"PAY-{uuid.uuid4().hex[:12].upper()}",
+        expires_at=timezone.now() + timedelta(minutes=PAYMENT_MINUTES),
+    )
+
+
+@transaction.atomic
+def confirm_payment(reference, success):
+    """Hasil pembayaran. Dipakai simulasi sekarang dan webhook gateway nanti.
+
+    Aman dipanggil berulang: tagihan yang sudah selesai tidak diproses lagi.
+    """
+    payment = Payment.objects.select_for_update().filter(reference=reference).first()
+    if payment is None:
+        raise WalletError("Tagihan tidak ditemukan.")
+    if payment.status != Payment.Status.PENDING:
+        return payment
+
+    if payment.expires_at <= timezone.now():
+        payment.status = Payment.Status.EXPIRED
+    elif success:
+        payment.status = Payment.Status.SUCCESS
+        payment.paid_at = timezone.now()
+        _apply(
+            payment.user, Type.TOPUP, payment.amount,
+            f"payment-{payment.reference}", description=f"Isi saldo {payment.reference}",
+        )
+    else:
+        payment.status = Payment.Status.FAILED
+    payment.save(update_fields=["status", "paid_at"])
+    return payment

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Wallet, WalletTransaction
+from .models import Wallet, WalletTransaction, Payment
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):
@@ -24,3 +24,8 @@ class WalletAdmin(ReadOnlyAdmin):
 class WalletTransactionAdmin(ReadOnlyAdmin):
     list_display = ("created_at", "wallet", "type", "amount", "balance_after", "booking")
     list_filter = ("type",)
+
+@admin.register(Payment)
+class PaymentAdmin(ReadOnlyAdmin):
+    list_display = ("reference", "user", "purpose", "method", "amount", "status", "created_at")
+    list_filter = ("status", "method", "purpose")

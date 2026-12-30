@@ -56,3 +56,41 @@ class WalletTransaction(models.Model):
 
     def __str__(self):
         return f"{self.get_type_display()} {self.amount}"
+
+class Payment(models.Model):
+    class Purpose(models.TextChoices):
+        TOPUP = "topup", "Isi saldo"
+        BOOKING = "booking", "Pesanan tiket"
+
+    class Method(models.TextChoices):
+        QRIS = "qris", "QRIS"
+        VA = "va", "Virtual Account (bank)"
+        EWALLET = "ewallet", "E-Wallet"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Menunggu"
+        SUCCESS = "success", "Berhasil"
+        FAILED = "failed", "Gagal"
+        EXPIRED = "expired", "Kedaluwarsa"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="payments"
+    )
+    booking = models.ForeignKey(
+        "bookings.Booking", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="payments",
+    )
+    purpose = models.CharField(max_length=10, choices=Purpose.choices)
+    method = models.CharField(max_length=10, choices=Method.choices)
+    amount = models.PositiveBigIntegerField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    reference = models.CharField(max_length=30, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.reference} {self.get_status_display()}"
