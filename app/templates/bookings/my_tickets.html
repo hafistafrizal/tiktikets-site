@@ -52,10 +52,16 @@
             <p class="mt-2 text-sm text-red-600">Batas waktu pembayaran sudah habis. Pesanan akan dibatalkan otomatis.</p>
           {% else %}
             <p class="mt-2 text-sm text-amber-700">Bayar sebelum {{ b.expires_at|date:"j F Y, H:i" }} WIB.</p>
-                <form method="post" action="{% url 'bookings:pay' b.pk %}" class="mt-2">
-                  {% csrf_token %}
-                  <button type="submit" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm text-white">Bayar dengan saldo</button>
-                </form>
+            <form method="post" action="{% url 'bookings:pay' b.pk %}" class="mt-2 flex gap-2">
+              {% csrf_token %}
+              <select name="method" class="rounded-lg border border-slate-300 px-2 text-sm">
+                <option value="wallet">Saldo</option>
+                <option value="qris">QRIS</option>
+                <option value="va">Bank (VA)</option>
+                <option value="ewallet">E-Wallet</option>
+              </select>
+              <button type="submit" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm text-white">Bayar</button>
+            </form>
           {% endif %}
 
           <form method="post" action="{% url 'bookings:cancel' b.pk %}" class="mt-3"

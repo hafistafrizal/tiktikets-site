@@ -56,10 +56,19 @@ def simulate(request, reference):
         except services.WalletError as e:
             messages.error(request, str(e))
         else:
-            if payment.status == Payment.Status.SUCCESS:
-                messages.success(request, "Pembayaran berhasil, saldo bertambah.")
-            else:
+            key = f"payment-{payment.reference}"
+            wallet = services.get_wallet(payment.user)
+            to_wallet = wallet.transactions.filter(idempotency_key=key).exists()
+            if payment.status != Payment.Status.SUCCESS:
                 messages.error(request, f"Pembayaran {payment.get_status_display().lower()}.")
+            elif payment.purpose == Payment.Purpose.TOPUP:
+                messages.success(request, "Pembayaran berhasil, saldo bertambah.")
+            elif to_wallet:
+                messages.info(request, "Pesanan sudah tidak perlu dibayar. Dana masuk ke saldo.")
+            else:
+                messages.success(request, "Pembayaran berhasil. Tiket Anda sudah berlaku.")
+            if payment.purpose == Payment.Purpose.BOOKING and not to_wallet:
+                return redirect("bookings:my_tickets")
         return redirect("wallet:home")
 
     qr = ""

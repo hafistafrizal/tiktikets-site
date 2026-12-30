@@ -172,3 +172,43 @@ def pay_with_wallet(booking_id, user):
             paid_at=timezone.now(),
         )
     return _apply_status(booking, Booking.Status.PAID)
+
+@transaction.atomic
+def start_payment(booking_id, user, method):
+    """Buat tagihan QRIS, bank, atau E-Wallet untuk pesanan yang menunggu."""
+    booking = (
+        Booking.objects.select_for_update().filter(pk=booking_id, user=user).first()
+    )
+    if booking is None:
+        raise BookingError("Booking tidak ditemukan.")
+    if booking.status != Booking.Status.PENDING or booking.is_expired:
+        raise BookingError("Pesanan ini sudah tidak bisa dibayar.")
+    if method not in Payment.EXTERNAL_METHODS or not booking.total_price:
+        raise BookingError("Metode pembayaran tidak bisa dipakai.")
+
+    # Klik ulang memakai tagihan yang sama, bukan membuat tagihan baru.
+    existing = booking.payments.filter(
+        status=Payment.Status.PENDING, method=method
+    ).first()
+    if existing:
+        return existing
+    return Payment.objects.create(
+        user=user,
+        booking=booking,
+        purpose=Payment.Purpose.BOOKING,
+        method=method,
+        amount=int(booking.total_price),
+        reference=wallet_services.new_reference(),
+        expires_at=booking.expires_at,
+    )
+
+
+def settle_booking_payment(payment):
+    """Dipanggil confirm_payment, di dalam transaksinya, saat pembayaran berhasil."""
+    booking = Booking.objects.select_for_update().get(pk=payment.booking_id)
+    if booking.status == Booking.Status.PENDING and not booking.is_expired:
+        _apply_status(booking, Booking.Status.PAID)
+    else:
+        wallet_services.deposit(
+            booking.user, booking, payment.amount, f"payment-{payment.reference}"
+        )

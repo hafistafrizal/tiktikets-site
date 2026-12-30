@@ -20,6 +20,7 @@ class WalletTransaction(models.Model):
         TOPUP = "topup", "Isi saldo"
         PAYMENT = "payment", "Pembayaran"
         REFUND = "refund", "Pengembalian dana"
+        DEPOSIT = "deposit", "Dana pembayaran masuk"
 
     wallet = models.ForeignKey(Wallet, on_delete=models.PROTECT, related_name="transactions")
     type = models.CharField(max_length=10, choices=Type.choices)

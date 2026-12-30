@@ -28,6 +28,11 @@
       <input type="radio" name="method" value="wallet" checked> Saldo ({% if balance %}{{ balance|rupiah }}{% else %}Rp0{% endif %})
       <a href="{% url 'wallet:home' %}" class="ml-2 text-indigo-600">Isi saldo</a>
     </label>
+    {% for value, label in methods %}
+      <label class="block rounded-lg border px-4 py-3 text-sm">
+        <input type="radio" name="method" value="{{ value }}"> {{ label }} (simulasi)
+      </label>
+    {% endfor %}
     <label class="block rounded-lg border px-4 py-3 text-sm">
       <input type="radio" name="method" value="later"> Bayar nanti (simpan pesanan 30 menit)
     </label>

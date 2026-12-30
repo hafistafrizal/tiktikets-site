@@ -125,7 +125,16 @@ def confirm_payment(reference, success):
     if payment.status != Payment.Status.PENDING:
         return payment
 
-    if payment.expires_at <= timezone.now():
+    if payment.purpose == Payment.Purpose.BOOKING:
+        from bookings.services import settle_booking_payment  # hindari impor melingkar
+
+        if success:  # uang sudah diterima: untuk tiket, atau masuk ke saldo
+            payment.status = Payment.Status.SUCCESS
+            payment.paid_at = timezone.now()
+            settle_booking_payment(payment)
+        else:
+            payment.status = Payment.Status.FAILED
+    elif payment.expires_at <= timezone.now():
         payment.status = Payment.Status.EXPIRED
     elif success:
         payment.status = Payment.Status.SUCCESS
@@ -138,3 +147,14 @@ def confirm_payment(reference, success):
         payment.status = Payment.Status.FAILED
     payment.save(update_fields=["status", "paid_at"])
     return payment
+
+def new_reference():
+    return f"PAY-{uuid.uuid4().hex[:12].upper()}"
+
+
+def deposit(user, booking, amount, key):
+    """Uang yang sudah diterima tetapi tidak bisa dipakai membayar tiket. Tanpa batas saldo."""
+    return _apply(
+        user, Type.DEPOSIT, amount, key, booking,
+        f"Dana pembayaran {booking.booking_code} masuk ke saldo",
+    )
