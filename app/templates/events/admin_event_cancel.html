@@ -13,7 +13,7 @@
     <ul class="mt-2 list-disc space-y-1 pl-5">
       <li>Event tidak bisa dipesan lagi dan hilang dari katalog.</li>
       <li><strong>{{ affected.pending }}</strong> pesanan menunggu pembayaran akan dibatalkan.</li>
-      <li><strong>{{ affected.paid }}</strong> pesanan lunas akan dibatalkan{% if affected.paid %}. Dana sebesar <strong>{{ affected.paid_total|rupiah }}</strong> harus dikembalikan secara manual{% endif %}.</li>
+      <li><strong>{{ affected.paid }}</strong> pesanan lunas akan dibatalkan{% if affected.paid %}. Dana sebesar <strong>{{ affected.paid_total|rupiah }}</strong> otomatis masuk ke saldo pembeli{% endif %}.</li>
       <li>Setiap pembeli menerima email pemberitahuan.</li>
     </ul>
   </div>

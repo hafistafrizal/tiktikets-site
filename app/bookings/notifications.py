@@ -52,20 +52,21 @@ def _build(booking, kind):
             action += f"Alasan: {event.cancel_reason}\n"
         action += "Pesanan Anda otomatis dibatalkan."
         if booking.paid_at:
-            action += (
-                " Karena pesanan ini sudah dibayar, pengembalian dana penuh akan "
-                "diproses oleh admin. Hubungi admin untuk konfirmasi."
-            )
+            if booking.total_price:
+                action += (
+                    f" Karena sudah dibayar, pengembalian dana penuh sebesar "
+                    f"{rupiah(booking.total_price)} sudah masuk ke saldo Anda."
+                )
         else:
             action += " Anda tidak perlu melakukan pembayaran."
     else:
         subject = f"Pesanan {booking.booking_code} dibatalkan"
         intro = "Pesanan berikut sudah dibatalkan."
         action = "Tiket ini tidak lagi berlaku."
-        if booking.paid_at:
+        if booking.paid_at and booking.total_price:
             action += (
-                " Karena pesanan ini sempat dibayar, hubungi admin untuk "
-                "pengembalian dana."
+                f" Karena sudah dibayar, pengembalian dana {rupiah(booking.total_price)} "
+                "sudah masuk ke saldo Anda."
             )
 
     body = f"Halo {name},\n\n{intro}\n\n{summary}\n{action}\n\nSalam,\nTiketKu\n"

@@ -52,17 +52,9 @@
           </td>
           <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{{ b.created_at|date:"j M Y, H:i" }}</td>
           <td class="whitespace-nowrap px-4 py-3 text-right">
-            {% if b.status == "pending" and not b.is_expired %}
-              <form method="post" action="{% url 'panel:booking_status' b.pk %}" class="inline">
-                {% csrf_token %}
-                <input type="hidden" name="status" value="paid">
-                <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                <button type="submit" class="rounded border border-green-300 px-2 py-1 text-xs text-green-700 hover:bg-green-50">Tandai lunas</button>
-              </form>
-            {% endif %}
             {% if b.status == "pending" or b.status == "paid" %}
               <form method="post" action="{% url 'panel:booking_status' b.pk %}" class="ml-1 inline"
-                data-confirm="Batalkan transaksi ini? Kuota akan dikembalikan.{% if b.status == 'paid' %} Pengembalian dana dilakukan manual.{% endif %}"
+                data-confirm="Batalkan transaksi ini? Kuota akan dikembalikan.{% if b.status == 'paid' %} Dana otomatis masuk ke saldo pembeli.{% endif %}"
                 onsubmit="return confirm(this.dataset.confirm);">  
             {% csrf_token %}
                 <input type="hidden" name="status" value="cancelled">

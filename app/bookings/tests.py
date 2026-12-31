@@ -22,6 +22,7 @@ from events.reports import event_sales
 
 from . import services
 from .models import Booking
+from wallet import services as wallet_services
 
 User = get_user_model()
 S = Booking.Status
@@ -139,11 +140,12 @@ class ServiceTests(TestCase):
         b.refresh_from_db()
         self.assertEqual(b.status, S.PENDING)
 
-    def test_owner_cannot_cancel_paid(self):
+    def test_owner_can_cancel_paid_and_gets_refund(self):
         b = services.create_booking(self.user, self.event.pk, 2)
         services.change_status(b.pk, S.PAID)
-        with self.assertRaises(services.BookingError):
-            services.cancel_own_booking(b.pk, self.user)
+        services.cancel_own_booking(b.pk, self.user)
+        self.assertEqual(self.quota(), 10)
+        self.assertEqual(wallet_services.get_wallet(self.user).balance, 200_000)
 
     # --- kedaluwarsa ---
     def test_expire_booking_service(self):
@@ -306,9 +308,10 @@ class ViewTests(TestCase):
         self.client.force_login(self.staff)
         url = reverse("panel:booking_status", args=[b.pk])
 
-        self.client.post(url, {"status": "paid"})
+        self.client.post(url, {"status": "paid"})  # admin tidak lagi bisa
         b.refresh_from_db()
-        self.assertEqual(b.status, S.PAID)
+        self.assertEqual(b.status, S.PENDING)
+        services.change_status(b.pk, S.PAID)
         self.assertEqual(self.quota(), 8)
 
         self.client.post(url, {"status": "cancelled"})
