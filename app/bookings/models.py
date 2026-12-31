@@ -1,6 +1,10 @@
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from datetime import timedelta
+
+# Tiket lunas boleh dibatalkan pembeli paling lambat sekian hari sebelum event.
+REFUND_DEADLINE_DAYS = 3
 
 class Booking(models.Model):
     class Status(models.TextChoices):
@@ -15,6 +19,8 @@ class Booking(models.Model):
         "events.Event", on_delete=models.PROTECT, related_name="bookings"
     )
     quantity = models.PositiveIntegerField()
+    buyer_name = models.CharField(max_length=100, blank=True)
+    buyer_email = models.EmailField(blank=True)
     unit_price = models.DecimalField(max_digits=12, decimal_places=0)
     total_price = models.DecimalField(max_digits=14, decimal_places=0)
     booking_code = models.CharField(max_length=20, unique=True)
@@ -33,6 +39,14 @@ class Booking(models.Model):
                 condition=models.Q(quantity__gte=1), name="booking_quantity_gte_1"
             )
         ]
+
+    @property
+    def can_cancel(self):
+        """Boleh dibatalkan oleh pembeli?"""
+        if self.status == self.Status.PENDING:
+            return True
+        deadline = self.event.event_date - timedelta(days=REFUND_DEADLINE_DAYS)
+        return self.status == self.Status.PAID and timezone.now() <= deadline
 
     @property
     def is_expired(self):

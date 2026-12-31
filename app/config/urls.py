@@ -30,6 +30,7 @@ urlpatterns = [
     path("accounts/", include("accounts.urls")),
     path("events/", include("events.urls")),
     path("bookings/", include("bookings.urls")),
+    path("wallet/", include("wallet.urls")),
     path("", event_views.home, name="home"),
 ]
 

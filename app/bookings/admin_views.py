@@ -52,7 +52,7 @@ def booking_status(request, pk):
     new_status = request.POST.get("status", "")
     next_url = request.POST.get("next", "")
 
-    if new_status not in (Booking.Status.PAID, Booking.Status.CANCELLED):
+    if new_status != Booking.Status.CANCELLED:
         messages.error(request, "Status tidak valid.")
     else:
         try:

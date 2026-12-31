@@ -10,4 +10,5 @@ urlpatterns = [
     path("<int:pk>/cancel/", views.cancel, name="cancel"),
     path("<int:pk>/", views.ticket_detail, name="ticket_detail"),
     path("<int:pk>/qr.svg", views.ticket_qr, name="ticket_qr"),
+    path("<int:pk>/pay/", views.pay, name="pay"),
 ]

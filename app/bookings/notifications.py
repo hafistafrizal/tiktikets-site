@@ -52,20 +52,21 @@ def _build(booking, kind):
             action += f"Alasan: {event.cancel_reason}\n"
         action += "Pesanan Anda otomatis dibatalkan."
         if booking.paid_at:
-            action += (
-                " Karena pesanan ini sudah dibayar, pengembalian dana penuh akan "
-                "diproses oleh admin. Hubungi admin untuk konfirmasi."
-            )
+            if booking.total_price:
+                action += (
+                    f" Karena sudah dibayar, pengembalian dana penuh sebesar "
+                    f"{rupiah(booking.total_price)} sudah masuk ke saldo Anda."
+                )
         else:
             action += " Anda tidak perlu melakukan pembayaran."
     else:
         subject = f"Pesanan {booking.booking_code} dibatalkan"
         intro = "Pesanan berikut sudah dibatalkan."
         action = "Tiket ini tidak lagi berlaku."
-        if booking.paid_at:
+        if booking.paid_at and booking.total_price:
             action += (
-                " Karena pesanan ini sempat dibayar, hubungi admin untuk "
-                "pengembalian dana."
+                f" Karena sudah dibayar, pengembalian dana {rupiah(booking.total_price)} "
+                "sudah masuk ke saldo Anda."
             )
 
     body = f"Halo {name},\n\n{intro}\n\n{summary}\n{action}\n\nSalam,\nTiketKu\n"
@@ -76,10 +77,11 @@ def send_booking_email(booking_id, kind):
     """Kegagalan kirim email hanya dicatat di log dan tidak membatalkan pesanan."""
     try:
         booking = Booking.objects.select_related("event", "user").get(pk=booking_id)
-        if not booking.user.email:
+        recipient = booking.buyer_email or booking.user.email
+        if not recipient:
             return
         subject, body = _build(booking, kind)
-        send_mail(subject, body, None, [booking.user.email])
+        send_mail(subject, body, None, [recipient])
     except Exception:
         logger.exception("Gagal mengirim email '%s' untuk booking %s", kind, booking_id)
 

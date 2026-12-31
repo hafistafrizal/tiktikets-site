@@ -1,5 +1,8 @@
 from typing import Literal
 
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.pagination import PageNumberPagination, paginate
@@ -9,7 +12,7 @@ from bookings import services
 from bookings.models import Booking
 
 from .auth import CSRF_HEADER
-from .booking_schemas import BookingIn, BookingOut
+from .booking_schemas import BookingIn, BookingOut, PayIn, PayOut
 from .schemas import DetailOut
 
 # auth=django_auth: semua endpoint butuh sesi login, dan CSRF diperiksa pada POST.
@@ -28,9 +31,15 @@ def _own_bookings(request):
 )
 def create_booking(request, payload: BookingIn, csrf_header: str | None = CSRF_HEADER):
     """Aturan kuota, batas jumlah, dan batas waktu bayar sama persis dengan situs (`services.py`)."""
+    email = payload.buyer_email.strip()
+    if email:
+        try:
+            validate_email(email)
+        except ValidationError:
+            return 400, {"detail": "Email tidak valid."}
     try:
         booking = services.create_booking(
-            request.user, payload.event_id, payload.quantity
+            request.user, payload.event_id, payload.quantity, payload.buyer_name, email
         )
     except services.BookingError as e:
         return 400, {"detail": str(e)}
@@ -69,3 +78,25 @@ def cancel_booking(request, booking_id: int, csrf_header: str | None = CSRF_HEAD
     except services.BookingError as e:
         return 400, {"detail": str(e)}
     return 200, get_object_or_404(_own_bookings(request), pk=booking_id)
+
+
+@router.post(
+    "/{booking_id}/pay",
+    response={200: PayOut, 400: DetailOut, 404: DetailOut},
+    summary="Bayar pesanan",
+)
+def pay_booking(request, booking_id: int, payload: PayIn, csrf_header: str | None = CSRF_HEADER):
+    """`wallet` langsung lunas. Metode lain membuat tagihan yang diselesaikan di /api/payments."""
+    get_object_or_404(_own_bookings(request), pk=booking_id)
+    reference = None
+    try:
+        if payload.method == "wallet":
+            services.pay_with_wallet(booking_id, request.user)
+        elif settings.PAYMENT_SIMULATION:
+            reference = services.start_payment(booking_id, request.user, payload.method).reference
+        else:
+            return 400, {"detail": "Metode pembayaran belum tersedia."}
+    except services.BookingError as e:
+        return 400, {"detail": str(e)}
+    booking = get_object_or_404(_own_bookings(request), pk=booking_id)
+    return 200, {"booking": booking, "payment_reference": reference}

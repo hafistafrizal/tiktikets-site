@@ -203,15 +203,14 @@ class BookingApiTests(TestCase):
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(self.quota(), 10)
 
-    def test_cannot_cancel_paid_booking(self):
+    def test_cancel_paid_booking_refunds_balance(self):
         booking = self.book(2)
         services.change_status(booking.pk, S.PAID)
         self.login()
         resp = self.post(f"/api/bookings/{booking.pk}/cancel")
-        self.assertEqual(resp.status_code, 400)
-        booking.refresh_from_db()
-        self.assertEqual(booking.status, S.PAID)
-        self.assertEqual(self.quota(), 8)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.user.wallet.balance, 200_000)
+        self.assertEqual(self.quota(), 10)
 
     def test_cannot_cancel_someone_elses_booking(self):
         theirs = self.book(2, user=self.other)

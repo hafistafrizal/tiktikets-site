@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load formats %}
+
+{% block title %}Saldo Saya - TiketKu{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-6">
+  <div class="rounded-xl bg-indigo-600 p-6 text-white shadow">
+    <p class="text-sm opacity-80">Saldo Anda</p>
+    <p class="text-3xl font-bold">{% if wallet.balance %}{{ wallet.balance|rupiah }}{% else %}Rp0{% endif %}</p>
+  </div>
+
+  {% if simulation %}
+  <form method="post" class="space-y-4 rounded-xl bg-white p-6 shadow">
+    {% csrf_token %}
+    <h2 class="font-semibold">Isi Saldo (simulasi)</h2>
+    <input type="number" name="amount" min="10000" max="2000000" step="1000" required placeholder="Nominal, minimal 10000"
+           class="w-full rounded-lg border border-slate-300 px-3 py-2">
+    <div class="flex flex-wrap gap-3 text-sm">
+      {% for value, label in methods %}
+        <label class="rounded-lg border px-4 py-2"><input type="radio" name="method" value="{{ value }}" {% if forloop.first %}checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </div>
+    <button type="submit" class="w-full rounded-lg bg-indigo-600 py-2.5 font-medium text-white hover:bg-indigo-700">Lanjut Bayar</button>
+  </form>
+  {% else %}
+  <p class="rounded-lg bg-slate-100 px-4 py-3 text-sm">Isi saldo belum tersedia.</p>
+  {% endif %}
+
+  <div class="rounded-xl bg-white p-6 shadow">
+    <h2 class="mb-3 font-semibold">Riwayat</h2>
+    {% for t in page_obj %}
+      <div class="flex justify-between border-b py-2 text-sm last:border-0">
+        <div><p>{{ t.description }}</p><p class="text-xs text-slate-500">{{ t.created_at|date:"j M Y, H:i" }}</p></div>
+        <div class="text-right">
+          <p class="font-semibold {% if t.amount > 0 %}text-green-600{% else %}text-red-600{% endif %}">{% if t.amount > 0 %}+{{ t.amount|rupiah }}{% else %}{{ t.amount|rupiah }}{% endif %}</p>
+          <p class="text-xs text-slate-500">Saldo {{ t.balance_after|rupiah }}</p>
+        </div>
+      </div>
+    {% empty %}
+      <p class="text-sm text-slate-500">Belum ada transaksi.</p>
+    {% endfor %}
+    {% include "includes/pagination.html" %}
+  </div>
+</div>
+{% endblock %}
