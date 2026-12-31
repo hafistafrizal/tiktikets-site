@@ -7,6 +7,12 @@ from ninja import Schema
 class BookingIn(Schema):
     event_id: int
     quantity: int
+    buyer_name: str = ""
+    buyer_email: str = ""
+
+
+class PayIn(Schema):
+    method: Literal["wallet", "qris", "va", "ewallet"] = "wallet"
 
 
 class BookingEventOut(Schema):
@@ -29,6 +35,8 @@ class BookingOut(Schema):
     expires_at: datetime | None = None
     paid_at: datetime | None = None
     cancelled_at: datetime | None = None
+    buyer_name: str
+    buyer_email: str
     event: BookingEventOut
 
     @staticmethod
@@ -42,3 +50,8 @@ class BookingOut(Schema):
     @staticmethod
     def resolve_total_price(obj):
         return int(obj.total_price)
+
+
+class PayOut(Schema):
+    booking: BookingOut
+    payment_reference: str | None = None  # terisi untuk QRIS, bank, dan E-Wallet
