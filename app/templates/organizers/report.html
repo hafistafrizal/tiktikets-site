@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load formats %}
+
+{% block title %}Laporan - TiketKu{% endblock %}
+
+{% block content %}
+{% include "organizers/nav.html" %}
+<div class="flex items-center justify-between">
+  <h1 class="text-2xl font-bold">Laporan Penjualan</h1>
+  <a href="{% url 'organizers:report_csv' %}" class="text-sm text-indigo-600">Unduh CSV</a>
+</div>
+<p class="mt-2 text-sm">Tiket lunas: <strong>{{ totals.paid_tickets }}</strong> &middot; Pendapatan: <strong>{% if totals.paid_revenue %}{{ totals.paid_revenue|rupiah }}{% else %}Rp0{% endif %}</strong> &middot; Menunggu: <strong>{{ totals.pending_tickets }}</strong></p>
+<div class="mt-4 space-y-2">
+  {% for e in rows %}
+    <div class="flex justify-between rounded-xl bg-white p-4 text-sm shadow">
+      <span>{{ e.title }}</span>
+      <span>{{ e.paid_tickets }} tiket &middot; {% if e.paid_revenue %}{{ e.paid_revenue|rupiah }}{% else %}Rp0{% endif %}</span>
+    </div>
+  {% empty %}
+    <p class="text-sm text-slate-500">Belum ada event.</p>
+  {% endfor %}
+</div>
+{% endblock %}
