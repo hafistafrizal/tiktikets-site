@@ -37,6 +37,10 @@ class Event(models.Model):
         "sold_out": "Maaf, tiket sudah habis.",
     }
 
+    organizer = models.ForeignKey(
+        "organizers.Organizer", on_delete=models.PROTECT, null=True, blank=True,
+        editable=False, related_name="events",
+    )
     category = models.ForeignKey(
         Category, on_delete=models.PROTECT, related_name="events"
     )

@@ -40,7 +40,10 @@
     <tbody>
       {% for e in page_obj %}
         <tr class="border-b last:border-0">
-          <td class="px-4 py-3 font-medium">{{ e.title }}</td>
+          <td class="px-4 py-3 font-medium">
+            {{ e.title }}
+            <p class="text-xs font-normal text-slate-500">{{ e.organizer.name|default:"TiketKu" }}</p>
+          </td>
           <td class="px-4 py-3">{{ e.category.name }}</td>
           <td class="whitespace-nowrap px-4 py-3">{{ e.event_date|date:"j M Y, H:i" }}</td>
           <td class="whitespace-nowrap px-4 py-3">{{ e.price|rupiah }}</td>

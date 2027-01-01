@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Event Saya - TiketKu{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between">
+  <h1 class="text-2xl font-bold">Event {{ organizer.name }}</h1>
+  <a href="{% url 'organizers:event_create' %}" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white">+ Tambah Event</a>
+</div>
+<div class="mt-4 space-y-3">
+  {% for e in events %}
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-4 shadow">
+      <div>
+        <p class="font-semibold">{{ e.title }} <span class="text-xs text-slate-500">{{ e.lifecycle_label }}</span></p>
+        <p class="text-sm text-slate-500">{{ e.event_date|date:"j M Y, H:i" }} &middot; sisa {{ e.quota }} dari {{ e.capacity }}</p>
+      </div>
+      {% if e.status != "cancelled" %}
+        <div class="text-sm">
+          <a href="{% url 'organizers:event_edit' e.pk %}" class="text-indigo-600">Ubah</a>
+          <a href="{% url 'organizers:event_cancel' e.pk %}" class="ml-3 text-red-600">Batalkan</a>
+        </div>
+      {% endif %}
+    </div>
+  {% empty %}
+    <p class="text-sm text-slate-500">Belum ada event.</p>
+  {% endfor %}
+</div>
+{% endblock %}

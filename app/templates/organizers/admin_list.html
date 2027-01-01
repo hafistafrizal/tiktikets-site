@@ -1,0 +1,27 @@
+{% extends "events/admin_base.html" %}
+
+{% block title %}Penyelenggara - TiketKu{% endblock %}
+
+{% block panel %}
+<h1 class="text-2xl font-bold">Penyelenggara</h1>
+<div class="mt-4 space-y-3">
+  {% for o in organizers %}
+    <div class="rounded-xl bg-white p-4 shadow">
+      <p class="font-semibold">{{ o.name }} <span class="text-xs text-slate-500">{{ o.get_status_display }}</span></p>
+      <p class="text-sm text-slate-500">{{ o.user.username }} &middot; {{ o.user.email }} &middot; {{ o.phone }}</p>
+      <p class="mt-1 text-sm">{{ o.description }}</p>
+      {% if o.status != "rejected" %}
+        <form method="post" action="{% url 'panel:organizer_review' o.pk %}" class="mt-3 flex flex-wrap gap-2 text-sm">
+          {% csrf_token %}
+          <input name="note" maxlength="200" placeholder="Alasan (wajib untuk tolak atau bekukan)" class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5">
+          {% if o.status != "approved" %}<button name="status" value="approved" class="rounded-lg bg-green-600 px-3 py-1.5 text-white">Setujui</button>{% endif %}
+          {% if o.status == "pending" %}<button name="status" value="rejected" class="rounded-lg border border-red-300 px-3 py-1.5 text-red-600">Tolak</button>{% endif %}
+          {% if o.status == "approved" %}<button name="status" value="suspended" class="rounded-lg border border-red-300 px-3 py-1.5 text-red-600">Bekukan</button>{% endif %}
+        </form>
+      {% endif %}
+    </div>
+  {% empty %}
+    <p class="text-sm text-slate-500">Belum ada pengajuan.</p>
+  {% endfor %}
+</div>
+{% endblock %}

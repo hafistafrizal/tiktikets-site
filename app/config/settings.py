@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "events",
     "bookings",
     "wallet",
+    "organizers",
     "axes",
 ]
 

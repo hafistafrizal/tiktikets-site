@@ -15,6 +15,8 @@
      class="rounded-lg px-3 py-1.5 {% if 'report' in current %}bg-indigo-600 text-white{% else %}hover:bg-slate-200{% endif %}">Laporan</a>
   <a href="{% url 'panel:verify' %}"
      class="rounded-lg px-3 py-1.5 {% if 'verify' in current %}bg-indigo-600 text-white{% else %}hover:bg-slate-200{% endif %}">Verifikasi</a>
+  <a href="{% url 'panel:organizer_list' %}"
+     class="rounded-lg px-3 py-1.5 {% if 'organizer' in current %}bg-indigo-600 text-white{% else %}hover:bg-slate-200{% endif %}">Penyelenggara</a>
 </div>
 {% endwith %}
 

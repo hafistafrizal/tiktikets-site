@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}{% if event %}Ubah{% else %}Tambah{% endif %} Event - TiketKu{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl rounded-xl bg-white p-6 shadow">
+  <h1 class="text-xl font-bold">{% if event %}Ubah Event{% else %}Tambah Event{% endif %}</h1>
+  <form method="post" enctype="multipart/form-data" class="mt-4 space-y-4">
+    {% csrf_token %}
+    {% include "includes/form_fields.html" %}
+    <button type="submit" class="rounded-lg bg-indigo-600 px-5 py-2 text-white">Simpan</button>
+    <a href="{% url 'organizers:event_list' %}" class="ml-2 text-sm">Batal</a>
+  </form>
+</div>
+{% endblock %}

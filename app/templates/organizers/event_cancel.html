@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Batalkan Event - TiketKu{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-lg rounded-xl bg-white p-6 shadow">
+  <h1 class="text-xl font-bold text-red-700">Batalkan {{ event.title }}</h1>
+  <p class="mt-2 text-sm">{{ active }} pesanan aktif akan dibatalkan. Pesanan lunas dikembalikan ke saldo pembeli. Tindakan ini tidak bisa diurungkan.</p>
+  <form method="post" class="mt-4 space-y-3">
+    {% csrf_token %}
+    <textarea name="reason" maxlength="200" rows="3" required placeholder="Alasan pembatalan" class="w-full rounded-lg border border-slate-300 px-3 py-2"></textarea>
+    <button type="submit" class="rounded-lg bg-red-600 px-5 py-2 text-white">Ya, batalkan</button>
+    <a href="{% url 'organizers:event_list' %}" class="ml-2 text-sm">Kembali</a>
+  </form>
+</div>
+{% endblock %}

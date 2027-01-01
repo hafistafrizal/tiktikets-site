@@ -3,6 +3,7 @@ from django.urls import path
 from bookings import admin_views as bookings_views
 from events import admin_views as events_views
 from events import report_views
+from organizers import views as organizer_views
 
 app_name = "panel"
 
@@ -23,4 +24,6 @@ urlpatterns = [
     path("reports/", report_views.sales_report, name="report"),
     path("reports/export.csv", report_views.sales_report_csv, name="report_csv"),
     path("events/<int:pk>/cancel/", events_views.event_cancel, name="event_cancel"),
+    path("organizers/", organizer_views.organizer_list, name="organizer_list"),
+    path("organizers/<int:pk>/", organizer_views.organizer_review, name="organizer_review"),
 ]
